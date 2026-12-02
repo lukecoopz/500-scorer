@@ -361,7 +361,7 @@ export default function GamePage() {
             </p>
           )}
 
-        {!currentGame.winner && (
+        {currentGame.winner == null && (
           <div>
             <h3 className="text-app-label text-xs font-medium mb-1">WHO'S CALLING?</h3>
             <div className={callLocked ? 'grid grid-cols-1' : `grid gap-2 ${gridColsClass}`}>
