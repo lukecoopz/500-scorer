@@ -8,7 +8,9 @@ import {
   computeTeamRoundResult,
   computeIndividualRoundResult,
   getCurrentDealer,
-  determineWinner,
+  determineResult,
+  resultFromRounds,
+  resultFields,
   updateGroupDisplay,
   getTeams,
   isTwoHanded,
@@ -100,18 +102,13 @@ export function GameProvider({ children }) {
         dealerName: dealer?.name,
       },
     ]
-    const winner = determineWinner(
-      newScores,
-      currentGame.winMode,
-      rounds.length,
-      currentGame.targetHands
-    )
+    const result = determineResult(newScores, currentGame.winMode, rounds.length, currentGame.targetHands)
     updateGame({
       scores: newScores,
       rounds,
       currentRound: null,
-      winner,
-      endedAt: winner != null ? Date.now() : undefined,
+      ...resultFields(result),
+      endedAt: result.winner != null ? Date.now() : undefined,
     })
   }, [currentGame, updateGame])
 
@@ -120,17 +117,12 @@ export function GameProvider({ children }) {
     const round = currentGame.rounds[roundIndex]
     const newRounds = currentGame.rounds.filter((_, i) => i !== roundIndex)
     const newScores = currentGame.scores.map((s, i) => s - (round.pts?.[i] || 0))
-    const winner = determineWinner(
-      newScores,
-      currentGame.winMode,
-      newRounds.length,
-      currentGame.targetHands
-    )
+    const result = resultFromRounds(currentGame, newRounds)
     updateGame({
       scores: newScores,
       rounds: newRounds,
-      winner,
-      endedAt: winner != null ? currentGame.endedAt : undefined,
+      ...resultFields(result),
+      endedAt: result.winner != null ? currentGame.endedAt : undefined,
     })
   }, [currentGame, updateGame])
 
