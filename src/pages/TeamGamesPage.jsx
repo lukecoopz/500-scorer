@@ -1,6 +1,6 @@
 import { useState, useCallback, useEffect, useMemo } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
-import { getTeams, getGamesForTeam, deleteGame, DEFAULT_TARGET_HANDS, PLAYERS_PER_TEAM, dealerSeatsFromMembers, isTwoHanded, renameGroupAndGames } from '@/lib/game-storage'
+import { getTeams, getGamesForTeam, deleteGame, DEFAULT_TARGET_HANDS, PLAYERS_PER_TEAM, dealerSeatsFromMembers, isTwoHanded, renameGroupAndGames, getGroupStats, getGameResult } from '@/lib/game-storage'
 import { useGame } from '@/lib/game-context'
 import GameSetupOptions from '@/components/GameSetupOptions'
 import { Trophy, Play, ArrowLeft, Trash2, Pencil } from 'lucide-react'
@@ -45,10 +45,7 @@ export default function TeamGamesPage() {
     setGames(getGamesForTeam(decodedKey))
   }, [decodedKey])
 
-  const winCounts = useMemo(
-    () => (group ? group.names.map((_, i) => games.filter((g) => g.winner === i).length) : []),
-    [games, group]
-  )
+  const stats = useMemo(() => (group ? getGroupStats(group, games) : { wins: [], losses: [] }), [games, group])
 
   if (!group) {
     return (
@@ -90,7 +87,7 @@ export default function TeamGamesPage() {
   }
 
   const handleStartNew = () => {
-    const options = { winMode, targetHands, firstDealerIndex, members, twoHanded }
+    const options = { winMode, targetHands, firstDealerIndex, members, twoHanded, teamKey: group.key }
     const game = group.mode === 'individual'
       ? startNewIndividualGame(group.names, options)
       : startNewTeamGame(group.names, options)
@@ -161,7 +158,11 @@ export default function TeamGamesPage() {
               {group.mode === 'team' && !twoHanded && group.members?.[i] && (
                 <p className="text-xs text-white/50 mt-0.5 truncate">{group.members[i].join(' · ')}</p>
               )}
-              <p className="text-3xl font-bold text-app-gold mt-1">{winCounts[i]}</p>
+              <p className="text-3xl font-bold text-app-gold mt-1" data-testid="wins">{stats.wins[i]}</p>
+              <p className="text-xs text-white/50">
+                {stats.wins[i] === 1 ? 'win' : 'wins'} · <span data-testid="losses">{stats.losses[i]}</span>{' '}
+                {stats.losses[i] === 1 ? 'loss' : 'losses'}
+              </p>
             </div>
           ))}
         </div>
@@ -229,6 +230,7 @@ export default function TeamGamesPage() {
           <ul className="space-y-2 pb-2">
             {games.map((game) => {
               const gameNames = game.mode === 'individual' ? game.players : game.teams
+              const result = getGameResult(game)
               return (
                 <li key={game.id} className="relative group">
                   <button
@@ -240,7 +242,7 @@ export default function TeamGamesPage() {
                         {gameNames.map((name, i) => (
                           <span
                             key={i}
-                            className={game.winner === i ? 'text-green-400' : game.winner != null ? 'text-red-400' : ''}
+                            className={result.winners.includes(i) ? 'text-green-400' : result.ended ? 'text-red-400' : ''}
                           >
                             {name} {game.scores[i]}
                           </span>

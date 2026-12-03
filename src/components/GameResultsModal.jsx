@@ -2,13 +2,15 @@ import { Trophy, X } from 'lucide-react'
 import * as Dialog from '@radix-ui/react-dialog'
 import { Button } from '@/components/ui/button'
 import { RoundBidDisplay, suitIcons } from '@/lib/suit-icons'
-import { getDealerNameForRound } from '@/lib/game-storage'
+import { getDealerNameForRound, getGameResult, TARGET_SCORE } from '@/lib/game-storage'
 
 export default function GameResultsModal({ game, onClose }) {
   const isIndividual = game.mode === 'individual'
   const names = isIndividual ? game.players : game.teams
   const scores = game.scores
-  const winnerName = game.winner != null ? names[game.winner] : null
+  const result = getGameResult(game)
+  const winnerName = result.ended ? result.winners.map((i) => names[i]).join(' & ') : null
+  const bustedNames = game.winMode === 'hands' ? [] : result.losers.filter((i) => scores[i] <= -TARGET_SCORE).map((i) => names[i])
   const gridColsClass = names.length <= 2 ? 'grid-cols-2' : 'grid-cols-3'
 
   return (
@@ -28,6 +30,12 @@ export default function GameResultsModal({ game, onClose }) {
             </Dialog.Close>
           </div>
 
+          {bustedNames.length > 0 && (
+            <p className="text-sm text-white/60 -mt-3 mb-4">
+              {bustedNames.join(' & ')} reached -{TARGET_SCORE}
+            </p>
+          )}
+
           {game.winMode === 'hands' && (
             <p className="text-sm text-white/60 -mt-3 mb-4">
               Best of {game.targetHands || game.rounds?.length || 4} hands — highest score wins
@@ -39,7 +47,7 @@ export default function GameResultsModal({ game, onClose }) {
               <div
                 key={i}
                 className={`rounded-xl p-4 border text-center ${
-                  i === game.winner ? 'border-app-gold/80 bg-app-gold/10' : 'border-white/10 glass'
+                  result.winners.includes(i) ? 'border-app-gold/80 bg-app-gold/10' : 'border-white/10 glass'
                 }`}
               >
                 <p className="text-sm text-white/70 truncate">{name}</p>
