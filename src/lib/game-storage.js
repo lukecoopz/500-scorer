@@ -281,6 +281,16 @@ function matchByName(names, reference) {
   return map
 }
 
+/**
+ * Position of each of a game's sides in the group, matched by name, or null to keep the game's own order.
+ * A converted game (it has `modeHistory`) is always kept in its own order: conversion lets the user rename
+ * sides freely, so its names say nothing about which team's score is which.
+ */
+function matchGameToGroup(game, groupNames) {
+  if (Array.isArray(game?.modeHistory) && game.modeHistory.length) return null
+  return matchByName(gameSideNames(game), groupNames)
+}
+
 function gameSideNames(game) {
   return game?.mode === 'individual' ? game.players : game?.teams
 }
@@ -288,7 +298,7 @@ function gameSideNames(game) {
 /** Maps each side of a game to its position in the group, matching by name when a game was saved in another order. */
 function sideIndexMap(group, game) {
   const count = game?.scores?.length || 0
-  return matchByName(gameSideNames(game), group?.names) ?? Array.from({ length: count }, (_, i) => i)
+  return matchGameToGroup(game, group?.names) ?? Array.from({ length: count }, (_, i) => i)
 }
 
 /** Wins and losses per side of a group, derived from its games (nothing separate is stored). */
@@ -390,7 +400,7 @@ export function renameGroupAndGames(teamKey, { names, members }) {
   const next = all.map((g) => {
     if (g.teamKey !== teamKey) return g
     // A game saved with its sides in another order keeps that order: each side gets its own new name.
-    const order = matchByName(gameSideNames(g), previous?.names) ?? trimmed.map((_, i) => i)
+    const order = matchGameToGroup(g, previous?.names) ?? trimmed.map((_, i) => i)
     const gameNames = order.map((j, i) => trimmed[j] ?? gameSideNames(g)?.[i])
     if (g.mode === 'individual') return { ...g, players: gameNames }
     // A group can hold games converted between team and two-handed, so each game keeps its own member shape.
