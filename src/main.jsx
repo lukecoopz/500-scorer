@@ -3,6 +3,9 @@ import ReactDOM from 'react-dom/client'
 import { Capacitor } from '@capacitor/core'
 import App from '@/App.jsx'
 import '@/index.css'
+import { backfillGameResults } from '@/lib/game-storage'
+
+backfillGameResults()
 
 // Set status bar style for Capacitor (light icons on dark background)
 if (Capacitor.isNativePlatform()) {
