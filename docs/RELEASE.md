@@ -1,5 +1,8 @@
 # Releasing to the Play Store
 
+> This is the manual process. There is also an automated GitHub Actions release (version bump,
+> signed build, Play upload, tag and GitHub Release): see [RELEASING.md](./RELEASING.md).
+
 ## Prerequisites
 
 - Android Studio installed (build script reuses its bundled JRE)

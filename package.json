@@ -10,7 +10,8 @@
         "lint:fix": "eslint . --fix",
         "typecheck": "tsc -p ./jsconfig.json",
         "preview": "vite preview",
-        "deploy": "vite build && gh-pages -d dist"
+        "deploy": "vite build && gh-pages -d dist",
+        "android:bump": "node scripts/bump-android-version.mjs"
     },
     "dependencies": {
         "@capacitor/android": "^8.1.0",

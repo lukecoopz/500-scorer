@@ -1,0 +1,358 @@
+name: Release Android
+
+# Manual release of the Capacitor Android app to Google Play. See docs/RELEASING.md.
+# Safe by default: internal track + draft release, so nothing reaches
+# production users unless the operator deliberately picks otherwise.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version_name:
+        description: 'Explicit versionName (e.g. 1.5 or 1.5.1). Leave empty to use bump_type.'
+        required: false
+        type: string
+      bump_type:
+        description: 'Used only when version_name is empty (1.4 -> minor 1.5, patch 1.4.1, major 2.0).'
+        required: false
+        default: minor
+        type: choice
+        options:
+          - patch
+          - minor
+          - major
+      version_code:
+        description: 'Explicit versionCode. Leave empty for current + 1. Must exceed every code ever uploaded to Play.'
+        required: false
+        type: string
+      track:
+        description: 'Play track to upload to.'
+        required: true
+        default: internal
+        type: choice
+        options:
+          - internal
+          - alpha
+          - beta
+          - production
+      status:
+        description: 'Release status. draft = created in Play Console but not rolled out.'
+        required: true
+        default: draft
+        type: choice
+        options:
+          - draft
+          - completed
+          - inProgress
+          - halted
+      user_fraction:
+        description: 'Staged rollout fraction, 0 < x < 1 (only for status inProgress), e.g. 0.1'
+        required: false
+        type: string
+      release_notes:
+        description: 'Release notes ("What''s new", max 500 chars). Empty = no Play notes, auto-generated GitHub notes.'
+        required: false
+        type: string
+      release_notes_locale:
+        description: 'Play locale for the release notes. Must be a language enabled on the store listing.'
+        required: false
+        default: en-US
+        type: string
+      dry_run:
+        description: 'Build and sign the AAB only: no commit, tag, Play upload or GitHub Release.'
+        required: false
+        default: false
+        type: boolean
+
+concurrency:
+  group: release-android
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+env:
+  PACKAGE_NAME: com.fivehundredscorer.app
+
+jobs:
+  release:
+    name: Build and release
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      DRY_RUN: ${{ inputs.dry_run }}
+      TRACK: ${{ inputs.track }}
+      STATUS: ${{ inputs.status }}
+      USER_FRACTION: ${{ inputs.user_fraction }}
+      INPUT_VERSION_NAME: ${{ inputs.version_name }}
+      INPUT_BUMP_TYPE: ${{ inputs.bump_type }}
+      INPUT_VERSION_CODE: ${{ inputs.version_code }}
+      RELEASE_NOTES: ${{ inputs.release_notes }}
+      RELEASE_NOTES_LOCALE: ${{ inputs.release_notes_locale }}
+    steps:
+      - name: Require main branch
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Run this workflow from the main branch (selected ref: ${GITHUB_REF})."
+          exit 1
+
+      - name: Check secrets and inputs
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+        run: |
+          missing=()
+          required=(ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD)
+          if [ "$DRY_RUN" != "true" ]; then
+            required+=(PLAY_SERVICE_ACCOUNT_JSON)
+          fi
+          for name in "${required[@]}"; do
+            if [ -z "${!name}" ]; then
+              missing+=("$name")
+            fi
+          done
+          if [ "${#missing[@]}" -gt 0 ]; then
+            echo "::error::Missing required repository secrets: ${missing[*]}. See docs/RELEASING.md (One-time setup)."
+            exit 1
+          fi
+
+          if [ "$DRY_RUN" != "true" ]; then
+            if ! printf '%s' "$PLAY_SERVICE_ACCOUNT_JSON" | jq -e '.type == "service_account" and (.client_email | length > 0) and (.private_key | length > 0)' >/dev/null 2>&1; then
+              echo "::error::PLAY_SERVICE_ACCOUNT_JSON is not a valid service account JSON key (expected the full contents of the downloaded .json file)."
+              exit 1
+            fi
+          fi
+
+          if [ -n "$INPUT_VERSION_NAME" ] && ! [[ "$INPUT_VERSION_NAME" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]; then
+            echo "::error::version_name '$INPUT_VERSION_NAME' must look like 1.5 or 1.5.1."
+            exit 1
+          fi
+          if [ -n "$INPUT_VERSION_CODE" ] && ! [[ "$INPUT_VERSION_CODE" =~ ^[1-9][0-9]*$ ]]; then
+            echo "::error::version_code '$INPUT_VERSION_CODE' must be a positive integer."
+            exit 1
+          fi
+          if [ "$STATUS" = "inProgress" ]; then
+            if ! [[ "$USER_FRACTION" =~ ^0\.[0-9]+$ ]] || [ "$USER_FRACTION" = "0.0" ]; then
+              echo "::error::status inProgress needs user_fraction between 0 and 1 exclusive (e.g. 0.1)."
+              exit 1
+            fi
+          elif [ -n "$USER_FRACTION" ]; then
+            echo "::error::user_fraction is only valid with status inProgress."
+            exit 1
+          fi
+          if [ "${#RELEASE_NOTES}" -gt 500 ]; then
+            echo "::error::release_notes is ${#RELEASE_NOTES} characters; Google Play allows at most 500."
+            exit 1
+          fi
+          if [ -n "$RELEASE_NOTES" ] && ! [[ "$RELEASE_NOTES_LOCALE" =~ ^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,4})?$ ]]; then
+            echo "::error::release_notes_locale '$RELEASE_NOTES_LOCALE' is not a valid locale (e.g. en-US, en-AU)."
+            exit 1
+          fi
+
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: '20'
+          cache: npm
+
+      - name: Setup Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Test
+        run: npm run test --if-present
+
+      - name: Build web app
+        run: npm run build
+
+      - name: Bump version
+        id: version
+        run: |
+          set -euo pipefail
+          args=()
+          if [ -n "$INPUT_VERSION_NAME" ]; then
+            args+=(--version-name "$INPUT_VERSION_NAME")
+          else
+            args+=(--bump "$INPUT_BUMP_TYPE")
+          fi
+          if [ -n "$INPUT_VERSION_CODE" ]; then
+            args+=(--version-code "$INPUT_VERSION_CODE")
+          fi
+          npm run --silent android:bump -- "${args[@]}"
+
+      - name: Ensure tag is unused
+        env:
+          VERSION_NAME: ${{ steps.version.outputs.version_name }}
+        run: |
+          tag="v${VERSION_NAME}"
+          if git rev-parse -q --verify "refs/tags/${tag}" >/dev/null \
+            || git ls-remote --exit-code --tags origin "refs/tags/${tag}" >/dev/null 2>&1; then
+            echo "::error::Tag ${tag} already exists. Pick a different version_name."
+            exit 1
+          fi
+          echo "TAG=${tag}" >> "$GITHUB_ENV"
+
+      - name: Prepare signing config
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          KEYSTORE_PATH: ${{ runner.temp }}/release.keystore
+        run: |
+          set -euo pipefail
+          keystore="${RUNNER_TEMP}/release.keystore"
+          if ! printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$keystore" 2>/dev/null || [ ! -s "$keystore" ]; then
+            echo "::error::ANDROID_KEYSTORE_BASE64 is not valid base64. Re-create it with: base64 -w0 your.keystore (see docs/RELEASING.md)."
+            exit 1
+          fi
+          if ! keytool -list -keystore "$keystore" -storepass:env ANDROID_KEYSTORE_PASSWORD -alias "$ANDROID_KEY_ALIAS" >/dev/null 2>&1; then
+            echo "::error::Could not open the keystore with ANDROID_KEYSTORE_PASSWORD and alias ANDROID_KEY_ALIAS. Check the keystore, store password and alias secrets."
+            exit 1
+          fi
+          node scripts/write-keystore-properties.mjs
+
+      - name: Sync Capacitor
+        run: npx cap sync android
+
+      - name: Build signed release AAB
+        working-directory: android
+        run: ./gradlew --no-daemon bundleRelease
+
+      - name: Stage AAB
+        id: aab
+        env:
+          VERSION_NAME: ${{ steps.version.outputs.version_name }}
+          VERSION_CODE: ${{ steps.version.outputs.version_code }}
+        run: |
+          set -euo pipefail
+          src=android/app/build/outputs/bundle/release/app-release.aab
+          if [ ! -f "$src" ]; then
+            echo "::error::Expected AAB not found at $src"
+            exit 1
+          fi
+          name="500-scorer-v${VERSION_NAME}-${VERSION_CODE}.aab"
+          mkdir -p "${RUNNER_TEMP}/aab"
+          cp "$src" "${RUNNER_TEMP}/aab/${name}"
+          echo "path=${RUNNER_TEMP}/aab/${name}" >> "$GITHUB_OUTPUT"
+          echo "name=${name}" >> "$GITHUB_OUTPUT"
+
+      - name: Verify AAB is signed with the upload key
+        env:
+          AAB_PATH: ${{ steps.aab.outputs.path }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          fp() { sed -n 's/^[[:space:]]*SHA256:[[:space:]]*//p' | head -n1; }
+          keystore_fp=$(keytool -list -v -keystore "${RUNNER_TEMP}/release.keystore" -storepass:env ANDROID_KEYSTORE_PASSWORD -alias "$ANDROID_KEY_ALIAS" | fp)
+          aab_fp=$(keytool -printcert -jarfile "$AAB_PATH" | fp)
+          if [ -z "$aab_fp" ]; then
+            echo "::error::The AAB has no signature; signing config was not applied."
+            exit 1
+          fi
+          if [ "$keystore_fp" != "$aab_fp" ]; then
+            echo "::error::AAB signing certificate does not match the configured keystore."
+            exit 1
+          fi
+          echo "Signing certificate SHA-256: ${aab_fp}"
+
+      - name: Upload AAB artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-release-aab
+          path: ${{ steps.aab.outputs.path }}
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Commit version bump and tag
+        if: inputs.dry_run != true
+        env:
+          VERSION_NAME: ${{ steps.version.outputs.version_name }}
+          VERSION_CODE: ${{ steps.version.outputs.version_code }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add android/app/build.gradle
+          git commit -m "chore(android): bump version to ${VERSION_NAME} (versionCode ${VERSION_CODE})"
+          git tag -a "$TAG" -m "Release ${VERSION_NAME} (versionCode ${VERSION_CODE})"
+          git push --atomic origin HEAD:main "refs/tags/${TAG}"
+
+      - name: Write Play release notes
+        if: inputs.dry_run != true && inputs.release_notes != ''
+        run: |
+          set -euo pipefail
+          mkdir -p "${RUNNER_TEMP}/whatsnew"
+          printf '%s\n' "$RELEASE_NOTES" > "${RUNNER_TEMP}/whatsnew/whatsnew-${RELEASE_NOTES_LOCALE}"
+
+      - name: Upload to Google Play
+        if: inputs.dry_run != true
+        uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1.1.5
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: ${{ env.PACKAGE_NAME }}
+          releaseFiles: ${{ steps.aab.outputs.path }}
+          track: ${{ inputs.track }}
+          status: ${{ inputs.status }}
+          userFraction: ${{ inputs.user_fraction }}
+          whatsNewDirectory: ${{ inputs.release_notes != '' && format('{0}/whatsnew', runner.temp) || '' }}
+
+      - name: Create GitHub Release
+        if: inputs.dry_run != true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AAB_PATH: ${{ steps.aab.outputs.path }}
+          VERSION_NAME: ${{ steps.version.outputs.version_name }}
+          VERSION_CODE: ${{ steps.version.outputs.version_code }}
+        run: |
+          set -euo pipefail
+          footer="Google Play: track \`${TRACK}\`, status \`${STATUS}\`, versionCode ${VERSION_CODE}."
+          notes="${RUNNER_TEMP}/github-release-notes.md"
+          if [ -n "$RELEASE_NOTES" ]; then
+            printf '%s\n\n---\n%s\n' "$RELEASE_NOTES" "$footer" > "$notes"
+            gh release create "$TAG" "$AAB_PATH" --verify-tag --title "v${VERSION_NAME}" --notes-file "$notes"
+          else
+            printf '%s\n' "$footer" > "$notes"
+            gh release create "$TAG" "$AAB_PATH" --verify-tag --title "v${VERSION_NAME}" --generate-notes --notes-file "$notes"
+          fi
+
+      - name: Summary
+        if: always() && steps.version.outputs.version_name != ''
+        env:
+          VERSION_NAME: ${{ steps.version.outputs.version_name }}
+          VERSION_CODE: ${{ steps.version.outputs.version_code }}
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          {
+            echo "### Android release v${VERSION_NAME} (versionCode ${VERSION_CODE})"
+            echo
+            echo "- Job status: ${JOB_STATUS}"
+            echo "- Dry run: ${DRY_RUN}"
+            echo "- Play track: ${TRACK}"
+            echo "- Play status: ${STATUS}"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Remove signing material
+        if: always()
+        run: rm -f "${RUNNER_TEMP}/release.keystore" android/keystore.properties
