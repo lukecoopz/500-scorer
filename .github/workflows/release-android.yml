@@ -8,11 +8,11 @@ on:
   workflow_dispatch:
     inputs:
       version_name:
-        description: 'Explicit versionName (e.g. 1.5 or 1.5.1). Leave empty to use bump_type.'
+        description: 'Explicit versionName (e.g. 1.6 or 1.6.1). Leave empty to use bump_type.'
         required: false
         type: string
       bump_type:
-        description: 'Used only when version_name is empty (1.4 -> minor 1.5, patch 1.4.1, major 2.0).'
+        description: 'Used only when version_name is empty (1.5 -> minor 1.6, patch 1.5.1, major 2.0).'
         required: false
         default: minor
         type: choice
@@ -126,7 +126,7 @@ jobs:
           fi
 
           if [ -n "$INPUT_VERSION_NAME" ] && ! [[ "$INPUT_VERSION_NAME" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]; then
-            echo "::error::version_name '$INPUT_VERSION_NAME' must look like 1.5 or 1.5.1."
+            echo "::error::version_name '$INPUT_VERSION_NAME' must look like 1.6 or 1.6.1."
             exit 1
           fi
           if [ -n "$INPUT_VERSION_CODE" ] && ! [[ "$INPUT_VERSION_CODE" =~ ^[1-9][0-9]*$ ]]; then
@@ -180,7 +180,7 @@ jobs:
         run: npm run typecheck
 
       - name: Test
-        run: npm run test --if-present
+        run: npm test
 
       - name: Build web app
         run: npm run build

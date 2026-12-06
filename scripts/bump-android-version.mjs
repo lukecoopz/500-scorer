@@ -2,7 +2,7 @@
 // Bumps the Android versionName / versionCode. Used by the release-android
 // GitHub Actions workflow and runnable locally:
 //
-//   npm run android:bump -- --bump minor            # 1.4 -> 1.5, versionCode +1
+//   npm run android:bump -- --bump minor            # 1.5 -> 1.6, versionCode +1
 //   npm run android:bump -- --version-name 2.0      # explicit name, versionCode +1
 //   npm run android:bump -- --bump patch --version-code 12
 //   npm run android:bump -- --bump minor --dry-run  # print result, change nothing
@@ -98,7 +98,7 @@ if (opts.bump && !BUMP_TYPES.includes(opts.bump)) {
     fail(`--bump must be one of: ${BUMP_TYPES.join(', ')}`);
 }
 if (opts.versionName && !VERSION_NAME_RE.test(opts.versionName)) {
-    fail(`--version-name "${opts.versionName}" must look like 1.5 or 1.5.1`);
+    fail(`--version-name "${opts.versionName}" must look like 1.6 or 1.6.1`);
 }
 if (opts.versionCode !== undefined && !/^[1-9]\d*$/.test(opts.versionCode)) {
     fail(`--version-code "${opts.versionCode}" must be a positive integer`);

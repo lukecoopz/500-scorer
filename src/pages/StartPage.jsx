@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import {
   getTeams,
   getGamesForTeam,
+  getGroupStats,
   deleteGroup,
   TEAM_COUNTS,
   MIN_INDIVIDUAL_PLAYERS,
@@ -364,7 +365,7 @@ export default function StartPage() {
               <ul className="space-y-2 pb-2">
                 {groups.map((group) => {
                   const games = getGamesForTeam(group.key)
-                  const winCounts = group.names.map((_, i) => games.filter((g) => g.winner === i).length)
+                  const stats = getGroupStats(group, games)
                   const joiner = group.mode === 'individual' ? ', ' : ' vs '
                   return (
                     <li key={group.key} className="relative group">
@@ -383,7 +384,11 @@ export default function StartPage() {
                               {group.names.map((n, i) => (
                                 <span key={n}>
                                   {i > 0 && ' · '}
-                                  {n}: <span className="text-app-gold font-medium">{winCounts[i]}</span>
+                                  {n}:{' '}
+                                  <span className="text-app-gold font-medium" data-testid={`home-wins-${group.key}-${i}`}>{stats.wins[i]}</span>
+                                  {' W · '}
+                                  <span data-testid={`home-losses-${group.key}-${i}`}>{stats.losses[i]}</span>
+                                  {' L'}
                                 </span>
                               ))}
                             </p>

@@ -105,8 +105,8 @@ Actions > **Release Android** > **Run workflow** > branch `main`, then fill in:
 
 | Input                  | Default    | Meaning                                                                                       |
 | ---------------------- | ---------- | --------------------------------------------------------------------------------------------- |
-| `version_name`         | (empty)    | Explicit `versionName`, e.g. `1.5` or `1.5.1`. If empty, `bump_type` is used.                  |
-| `bump_type`            | `minor`    | `patch` 1.4 -> 1.4.1, `minor` 1.4 -> 1.5, `major` 1.4 -> 2.0. Ignored if `version_name` set.   |
+| `version_name`         | (empty)    | Explicit `versionName`, e.g. `1.6` or `1.6.1`. If empty, `bump_type` is used.                  |
+| `bump_type`            | `minor`    | `patch` 1.5 -> 1.5.1, `minor` 1.5 -> 1.6, `major` 1.5 -> 2.0. Ignored if `version_name` set.   |
 | `version_code`         | (empty)    | Explicit `versionCode`. Empty = current + 1. Must exceed every code ever uploaded to Play.     |
 | `track`                | `internal` | `internal`, `alpha` (closed), `beta` (open), `production`.                                     |
 | `status`               | `draft`    | `draft`, `completed`, `inProgress` (needs `user_fraction`), `halted`.                          |
@@ -127,7 +127,7 @@ Explicit version with notes:
 
 ```bash
 gh workflow run release-android.yml --ref main \
-  -f version_name=1.5 \
+  -f version_name=1.6 \
   -f track=internal \
   -f status=draft \
   -f release_notes="Bug fixes and improvements."
@@ -154,7 +154,7 @@ gh run watch "$(gh run list --workflow=release-android.yml --limit 1 --json data
 ### What the workflow does
 
 1. Verifies it is on `main`, that all secrets are present, and that the inputs are valid.
-2. Runs `npm run lint`, `typecheck`, `test` (skipped if no test script exists) and `build`.
+2. Runs `npm run lint`, `typecheck`, `test` and `build`.
 3. Bumps `versionCode`/`versionName` in `android/app/build.gradle` (`scripts/bump-android-version.mjs`)
    and refuses to continue if the tag `vX.Y` already exists.
 4. Decodes the keystore, writes `android/keystore.properties`, runs `npx cap sync android` and
@@ -174,7 +174,7 @@ protection) nothing has reached Play, and `main` always reflects what was upload
 The same script the workflow uses:
 
 ```bash
-npm run android:bump -- --bump minor                     # 1.4 -> 1.5, versionCode +1
+npm run android:bump -- --bump minor                     # 1.5 -> 1.6, versionCode +1
 npm run android:bump -- --version-name 2.0 --version-code 20
 npm run android:bump -- --bump patch --dry-run           # print only, change nothing
 ```
