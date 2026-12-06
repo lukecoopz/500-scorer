@@ -11,7 +11,8 @@
         "typecheck": "tsc -p ./jsconfig.json",
         "preview": "vite preview",
         "deploy": "vite build && gh-pages -d dist",
-        "test": "vitest run"
+        "test": "vitest run",
+        "android:bump": "node scripts/bump-android-version.mjs"
     },
     "dependencies": {
         "@capacitor/android": "^8.1.0",
