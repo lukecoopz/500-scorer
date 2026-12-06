@@ -18,7 +18,7 @@ For the fully manual process (Android Studio on a Mac), see [RELEASE.md](./RELEA
 - **Signing:** `android/app/build.gradle` reads `android/keystore.properties` (git-ignored; keys
   `storeFile`, `storePassword`, `keyAlias`, `keyPassword`) for the `release` signing config.
   The workflow generates that file from GitHub secrets at build time and deletes it afterwards.
-- Toolchain: JDK 21 (required by the Capacitor 8 / Gradle config), Node 20, and the Android SDK
+- Toolchain: JDK 21 (required by the Capacitor 8 / Gradle config), Node 22 (the Capacitor 8 CLI requires >=22), and the Android SDK
   preinstalled on GitHub-hosted `ubuntu-latest` runners.
 
 ## One-time setup
