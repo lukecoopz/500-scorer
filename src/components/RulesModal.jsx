@@ -46,7 +46,7 @@ export default function RulesModal({ open, onOpenChange }) {
 
             <Tabs.Content
               value="2-4"
-              className="flex-1 min-h-0 overflow-y-auto px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] space-y-5 text-sm text-white/80"
+              className="flex-1 min-h-0 overflow-y-auto px-6 pb-6 space-y-5 text-sm text-white/80"
             >
               <section>
                 <h3 className="text-app-label text-xs font-medium mb-1.5">OBJECTIVE</h3>
@@ -114,7 +114,7 @@ export default function RulesModal({ open, onOpenChange }) {
 
             <Tabs.Content
               value="5"
-              className="flex-1 min-h-0 overflow-y-auto px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] space-y-5 text-sm text-white/80"
+              className="flex-1 min-h-0 overflow-y-auto px-6 pb-6 space-y-5 text-sm text-white/80"
             >
               <section>
                 <h3 className="text-app-label text-xs font-medium mb-1.5">OBJECTIVE</h3>
@@ -140,6 +140,15 @@ export default function RulesModal({ open, onOpenChange }) {
               </section>
             </Tabs.Content>
           </Tabs.Root>
+
+          <a
+            href="https://github.com/lukecoopz/500-scorer/issues/new?template=bug_report.yml"
+            target="_blank"
+            rel="noreferrer"
+            className="shrink-0 border-t border-white/10 px-6 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] text-center text-sm text-white/70 underline hover:text-white"
+          >
+            Report a problem (GitHub)
+          </a>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
