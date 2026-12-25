@@ -1,0 +1,21 @@
+name: Report a problem
+description: Something in 500 Score Keeper isn't working right
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you expect instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to make it happen
+      placeholder: "1. Start a team game\n2. ..."
+  - type: input
+    id: device
+    attributes:
+      label: Phone / browser and app version
+      placeholder: Pixel 8, Android 15, app 1.5.1
