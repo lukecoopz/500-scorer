@@ -1,16 +1,8 @@
 import * as Dialog from '@radix-ui/react-dialog'
 import * as Tabs from '@radix-ui/react-tabs'
-import { X, Spade, Club, Diamond, Heart } from 'lucide-react'
-import { BID_VALUES, TRICK_OPTIONS } from '@/lib/game-storage'
-
-const SUIT_ORDER = ['Spades', 'Clubs', 'Diamonds', 'Hearts', 'NT']
-const suitIcons = {
-  Spades: <Spade className="w-3.5 h-3.5" />,
-  Clubs: <Club className="w-3.5 h-3.5" />,
-  Diamonds: <Diamond className="w-3.5 h-3.5 text-app-pink" />,
-  Hearts: <Heart className="w-3.5 h-3.5 text-app-pink" />,
-  NT: <span className="text-[11px] font-medium text-app-gold">NT</span>,
-}
+import { X } from 'lucide-react'
+import { BID_VALUES, TRICK_OPTIONS, TRICK_SUITS } from '@/lib/game-rules'
+import { SuitIcon } from '@/lib/suit-icons'
 
 const tabTriggerClass =
   'flex-1 py-2 text-xs font-medium rounded-lg transition-colors text-white/60 hover:text-white data-[state=active]:bg-white/10 data-[state=active]:text-white'
@@ -71,9 +63,9 @@ export default function RulesModal({ open, onOpenChange }) {
                       </tr>
                     </thead>
                     <tbody>
-                      {SUIT_ORDER.map((s) => (
+                      {TRICK_SUITS.map((s) => (
                         <tr key={s} className="border-t border-white/10">
-                          <td className="py-1 px-1 flex items-center gap-1">{suitIcons[s]}</td>
+                          <td className="py-1 px-1 flex items-center gap-1"><SuitIcon suit={s} size="xs" /></td>
                           {TRICK_OPTIONS.map((t) => (
                             <td key={t} className="text-center py-1 px-1">{BID_VALUES[s][t]}</td>
                           ))}

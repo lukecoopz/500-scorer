@@ -1,17 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import {
-  canConvertToTeams,
-  canConvertToTwoHanded,
-  convertGameToTeams,
-  convertGameToTwoHanded,
-  getCurrentDealer,
-  getGameById,
-  getGamesForTeam,
-  getTeamConversionDefaults,
-  isTwoHanded,
-  renameGroupAndGames,
-  saveGame,
-} from './game-storage'
+import { canConvertToTeams, canConvertToTwoHanded, convertGameToTeams, convertGameToTwoHanded, getTeamConversionDefaults } from './game-convert'
+import { getCurrentDealer, isTwoHanded } from './game-sides'
+import { getGameById, getGamesForTeam, renameGroupAndGames, saveGame } from './game-storage'
 
 const GAMES_KEY = '500-scorer-games'
 const TEAMS_KEY = '500-scorer-teams'

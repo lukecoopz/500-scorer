@@ -18,7 +18,7 @@ export default function BackButtonHandler() {
     const setupListener = async () => {
       const { App } = await import('@capacitor/app')
       listener = await App.addListener('backButton', () => {
-        const openDialog = document.querySelector('[role="dialog"]')
+        const openDialog = document.querySelector('[role="dialog"], [role="alertdialog"]')
         if (openDialog) {
           openDialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
           return

@@ -1,4 +1,4 @@
-import { DEFAULT_TARGET_HANDS } from '@/lib/game-storage'
+import { DEFAULT_TARGET_HANDS } from '@/lib/game-rules'
 
 export default function GameSetupOptions({
   dealerSeats,
@@ -68,7 +68,7 @@ export default function GameSetupOptions({
 
       <div>
         <label className="text-sm font-medium text-app-label block mb-2">WHO DEALS FIRST?</label>
-        <div className={`grid gap-2 ${dealerSeats.length <= 2 ? 'grid-cols-2' : 'grid-cols-2'}`}>
+        <div className="grid gap-2 grid-cols-2">
           {dealerSeats.map((seat, i) => (
             <button
               key={i}

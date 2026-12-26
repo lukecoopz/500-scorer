@@ -1,22 +1,8 @@
 import { createContext, useContext, useState, useCallback } from 'react'
-import {
-  getGameById,
-  saveGame,
-  createTeamGame,
-  createIndividualGame,
-  getBidValue,
-  computeTeamRoundResult,
-  computeIndividualRoundResult,
-  getCurrentDealer,
-  determineResult,
-  resultFromRounds,
-  resultFields,
-  updateGroupDisplay,
-  getTeams,
-  isTwoHanded,
-  convertGameToTwoHanded,
-  convertGameToTeams,
-} from './game-storage'
+import { computeRoundResult, determineResult, getBidValue, resultFields, resultFromRounds } from './game-rules'
+import { fillNames, getCurrentDealer, getSideNames, isTwoHanded } from './game-sides'
+import { convertGameToTeams, convertGameToTwoHanded } from './game-convert'
+import { createIndividualGame, createTeamGame, getGameById, getTeams, saveGame, updateGroupDisplay } from './game-storage'
 
 const GameContext = createContext(null)
 
@@ -50,7 +36,7 @@ export function GameProvider({ children }) {
 
   const renameSides = useCallback((names, members) => {
     if (!currentGame) return
-    const trimmed = names.map((n, i) => n.trim() || (currentGame.mode === 'individual' ? `Player ${i + 1}` : `Team ${i + 1}`))
+    const trimmed = fillNames(names, getSideNames(currentGame))
     const updates = currentGame.mode === 'individual'
       ? { players: trimmed }
       : { teams: trimmed, ...(members ? { members } : {}) }
@@ -82,12 +68,12 @@ export function GameProvider({ children }) {
     updateGame({ currentRound: round })
   }, [currentGame, updateGame])
 
-  const confirmRound = useCallback((callerTricksWon, partnerIndex, calledAceSuit) => {
+  /** `details` holds whatever else the round needs: partnerIndex, calledAceSuit, defenderTricks. */
+  const confirmRound = useCallback((callerTricksWon, details = {}) => {
     if (!currentGame?.currentRound) return
-    const { callerIndex, suit, tricks: bidTricks } = currentGame.currentRound
-    const { pts, bidMade } = currentGame.mode === 'individual'
-      ? computeIndividualRoundResult(currentGame, callerIndex, partnerIndex, suit, bidTricks, callerTricksWon)
-      : computeTeamRoundResult(currentGame, callerIndex, suit, bidTricks, callerTricksWon)
+    const roundResult = computeRoundResult(currentGame, { ...details, tricksWon: callerTricksWon })
+    if (!roundResult) return
+    const { pts, bidMade } = roundResult
 
     const newScores = currentGame.scores.map((s, i) => s + pts[i])
     const dealer = getCurrentDealer(currentGame)
@@ -95,7 +81,7 @@ export function GameProvider({ children }) {
       ...currentGame.rounds,
       {
         ...currentGame.currentRound,
-        ...(currentGame.mode === 'individual' ? { partnerIndex, calledAceSuit } : {}),
+        ...details,
         callerTricksWon,
         bidMade,
         pts,

@@ -2,14 +2,8 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { act, renderHook } from '@testing-library/react'
 import { GameProvider, useGame } from './game-context'
-import {
-  createIndividualGame,
-  createTeamGame,
-  determineWinner,
-  getGamesForTeam,
-  getTeams,
-  renameGroupAndGames,
-} from './game-storage'
+import { createIndividualGame, createTeamGame, getGamesForTeam, getTeams, renameGroupAndGames } from './game-storage'
+import { determineResult } from './game-rules'
 
 const GAMES_KEY = '500-scorer-games'
 const TEAMS_KEY = '500-scorer-teams'
@@ -50,9 +44,9 @@ function setup() {
 
 const saved = () => JSON.parse(localStorage.getItem(GAMES_KEY))[0]
 
-function play(hook, callerIndex, suit, tricks, tricksWon) {
+function play(hook, callerIndex, suit, tricks, tricksWon, details) {
   act(() => hook.result.current.setBid(callerIndex, suit, tricks))
-  act(() => hook.result.current.confirmRound(tricksWon))
+  act(() => hook.result.current.confirmRound(tricksWon, details))
 }
 
 beforeEach(() => {
@@ -142,24 +136,24 @@ describe('play to 500: reaching -500', () => {
       scores: [0, 0, 0],
     })
     const hook = setup()
-    play(hook, 2, 'Hearts', 10, 0)
+    play(hook, 2, 'Hearts', 10, 0, { defenderTricks: [6, 4, null] })
     expect(saved().scores[2]).toBe(-500)
     expect(saved().winner).toBe(0)
   })
 })
 
-describe('determineWinner', () => {
+describe('determineResult', () => {
   it('handles both ends of the range', () => {
-    expect(determineWinner([499, 0])).toBeNull()
-    expect(determineWinner([500, 0])).toBe(0)
-    expect(determineWinner([0, 501])).toBe(1)
-    expect(determineWinner([-499, 0])).toBeNull()
-    expect(determineWinner([-500, 0])).toBe(1)
-    expect(determineWinner([0, -501])).toBe(0)
+    expect(determineResult([499, 0]).winner).toBeNull()
+    expect(determineResult([500, 0]).winner).toBe(0)
+    expect(determineResult([0, 501]).winner).toBe(1)
+    expect(determineResult([-499, 0]).winner).toBeNull()
+    expect(determineResult([-500, 0]).winner).toBe(1)
+    expect(determineResult([0, -501]).winner).toBe(0)
   })
 
   it('prefers a side that reached 500 over a side at -500', () => {
-    expect(determineWinner([-500, 500, 0])).toBe(1)
+    expect(determineResult([-500, 500, 0]).winner).toBe(1)
   })
 })
 
@@ -215,7 +209,7 @@ describe('call-a-partner (individual) games', () => {
     const hook = renderHook(() => useGame(), { wrapper: GameProvider })
     act(() => hook.result.current.loadGame(game.id))
     act(() => hook.result.current.setBid(0, 'Hearts', 10))
-    act(() => hook.result.current.confirmRound(10, 1, 'Spades'))
+    act(() => hook.result.current.confirmRound(10, { partnerIndex: 1, calledAceSuit: 'Spades' }))
     const out = JSON.parse(localStorage.getItem(GAMES_KEY))[0]
     expect(out.scores.slice(0, 2)).toEqual([500, 500])
     expect(out.winners).toEqual([0, 1])
@@ -226,7 +220,7 @@ describe('call-a-partner (individual) games', () => {
     const hook = renderHook(() => useGame(), { wrapper: GameProvider })
     act(() => hook.result.current.loadGame(game.id))
     act(() => hook.result.current.setBid(0, 'Hearts', 10))
-    act(() => hook.result.current.confirmRound(0, 1, 'Spades'))
+    act(() => hook.result.current.confirmRound(0, { partnerIndex: 1, calledAceSuit: 'Spades' }))
     const out = JSON.parse(localStorage.getItem(GAMES_KEY))[0]
     expect(out.scores.slice(0, 2)).toEqual([-500, -500])
     expect(out.losers).toEqual([0, 1])

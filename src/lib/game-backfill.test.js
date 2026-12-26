@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { backfillGameResults, getGameResult, getGamesForTeam, getGroupStats } from './game-storage'
+import { backfillGameResults } from './game-migrations'
+import { getGameResult } from './game-rules'
+import { getGamesForTeam, getGroupStats } from './game-storage'
 
 const GAMES_KEY = '500-scorer-games'
 const BACKUP_KEY = '500-scorer-games-backup-before-result-backfill'

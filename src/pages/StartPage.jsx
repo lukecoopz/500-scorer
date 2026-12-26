@@ -3,30 +3,22 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Users, User, ArrowRight, ArrowLeft, ChevronRight, Trash2 } from 'lucide-react'
 import { useGame } from '@/lib/game-context'
 import { Button } from '@/components/ui/button'
+import { DEFAULT_TARGET_HANDS } from '@/lib/game-rules'
 import {
-  getTeams,
-  getGamesForTeam,
-  getGroupStats,
-  deleteGroup,
-  TEAM_COUNTS,
-  MIN_INDIVIDUAL_PLAYERS,
-  MAX_INDIVIDUAL_PLAYERS,
   DEFAULT_INDIVIDUAL_PLAYERS,
-  DEFAULT_TARGET_HANDS,
+  MAX_INDIVIDUAL_PLAYERS,
+  MIN_INDIVIDUAL_PLAYERS,
   PLAYERS_PER_TEAM,
-  dealerSeatsFromMembers,
-} from '@/lib/game-storage'
+  TEAM_COUNTS,
+  dealerSeats,
+  defaultSideNames,
+  fillNames,
+} from '@/lib/game-sides'
+import { deleteGroup, getGamesForTeam, getGroupStats, getTeams } from '@/lib/game-storage'
+import ActionDialog from '@/components/ActionDialog'
 import GameSetupOptions from '@/components/GameSetupOptions'
-import {
-  AlertDialog,
-  AlertDialogContent,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogAction,
-  AlertDialogCancel,
-} from '@/components/ui/alert-dialog'
+
+const groupTitle = (group) => group.names.join(group.mode === 'individual' ? ', ' : ' vs ')
 
 function emptyMembers(teamCount) {
   return Array.from({ length: teamCount }, () => Array.from({ length: PLAYERS_PER_TEAM }, () => ''))
@@ -95,34 +87,21 @@ export default function StartPage() {
     )
   }
 
-  const resolvedTeamNames = names.map((n, i) => n.trim() || (gameType === 'twohanded' ? `Player ${i + 1}` : `Team ${i + 1}`))
-  const dealerSeats = gameType === 'team'
-    ? dealerSeatsFromMembers(resolvedTeamNames, members)
-    : names.map((n, i) => ({
-        name: n.trim() || `Player ${i + 1}`,
-        teamIndex: i,
-      }))
-
-  const gameOptions = () => ({
-    winMode,
-    targetHands,
-    firstDealerIndex,
-    members: gameType === 'team' ? members : gameType === 'twohanded' ? names.map((n) => [n]) : undefined,
-    twoHanded: gameType === 'twohanded',
-  })
+  const sideNames = fillNames(names, defaultSideNames(names.length, gameType !== 'team'))
+  const seats = dealerSeats(sideNames, gameType === 'team' ? members : undefined)
 
   const handleStart = (e) => {
     e.preventDefault()
-    if (gameType === 'team' || gameType === 'twohanded') {
-      const fallback = gameType === 'twohanded' ? 'Player' : 'Team'
-      const teamNames = names.map((n, i) => n.trim() || `${fallback} ${i + 1}`)
-      const game = startNewTeamGame(teamNames, gameOptions())
-      navigate(`/game/${game.id}`)
-    } else {
-      const playerNames = names.map((n, i) => n.trim() || `Player ${i + 1}`)
-      const game = startNewIndividualGame(playerNames, gameOptions())
-      navigate(`/game/${game.id}`)
-    }
+    const options = { winMode, targetHands, firstDealerIndex }
+    const game =
+      gameType === 'individual'
+        ? startNewIndividualGame(sideNames, options)
+        : startNewTeamGame(sideNames, {
+            ...options,
+            twoHanded: gameType === 'twohanded',
+            members: gameType === 'team' ? members : undefined,
+          })
+    navigate(`/game/${game.id}`)
   }
 
   const handleGroupClick = (group) => {
@@ -135,15 +114,8 @@ export default function StartPage() {
   }
 
   const handleConfirmDeleteGroup = () => {
-    if (groupToDelete) {
-      deleteGroup(groupToDelete.key)
-      setGroupToDelete(null)
-      setRefresh((r) => r + 1)
-    }
-  }
-
-  const handleCancelDeleteGroup = () => {
-    setGroupToDelete(null)
+    deleteGroup(groupToDelete.key)
+    setRefresh((r) => r + 1)
   }
 
   // New game form
@@ -309,7 +281,7 @@ export default function StartPage() {
           ))}
 
           <GameSetupOptions
-            dealerSeats={dealerSeats}
+            dealerSeats={seats}
             winMode={winMode}
             setWinMode={setWinMode}
             targetHands={targetHands}
@@ -366,7 +338,6 @@ export default function StartPage() {
                 {groups.map((group) => {
                   const games = getGamesForTeam(group.key)
                   const stats = getGroupStats(group, games)
-                  const joiner = group.mode === 'individual' ? ', ' : ' vs '
                   return (
                     <li key={group.key} className="relative group">
                       <button
@@ -379,7 +350,7 @@ export default function StartPage() {
                             <Users className="w-5 h-5 text-white/70" />
                           </div>
                           <div>
-                            <p className="text-lg font-bold">{group.names.join(joiner)}</p>
+                            <p className="text-lg font-bold">{groupTitle(group)}</p>
                             <p className="text-sm text-white/70 mt-0.5">
                               {group.names.map((n, i) => (
                                 <span key={n}>
@@ -400,7 +371,7 @@ export default function StartPage() {
                         type="button"
                         onClick={(e) => handleDeleteGroupClick(e, group)}
                         className="absolute right-3 top-1/2 -translate-y-1/2 p-2 rounded-lg text-white/50 hover:text-red-400 hover:bg-red-500/10 transition-colors"
-                        aria-label={`Delete ${group.names.join(joiner)}`}
+                        aria-label={`Delete ${groupTitle(group)}`}
                       >
                         <Trash2 className="w-5 h-5" />
                       </button>
@@ -413,30 +384,15 @@ export default function StartPage() {
         )}
       </div>
 
-      <AlertDialog open={!!groupToDelete} onOpenChange={(open) => !open && handleCancelDeleteGroup()}>
-        <AlertDialogContent className="glass-strong border-white/10 text-white bg-[#1e2a3b] p-8">
-          <AlertDialogHeader>
-            <AlertDialogTitle>Delete game?</AlertDialogTitle>
-            <AlertDialogDescription className="text-white/70">
-              Delete {groupToDelete ? groupToDelete.names.join(groupToDelete.mode === 'individual' ? ', ' : ' vs ') : ''}? This will also remove all game history for this group. This cannot be undone.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel
-              onClick={handleCancelDeleteGroup}
-              className="border border-white/20 bg-transparent text-white hover:bg-white/10 px-4 py-2 rounded-md"
-            >
-              Cancel
-            </AlertDialogCancel>
-            <AlertDialogAction
-              onClick={handleConfirmDeleteGroup}
-              className="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-md"
-            >
-              Delete
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ActionDialog
+        open={!!groupToDelete}
+        onClose={() => setGroupToDelete(null)}
+        title="Delete game?"
+        description={`Delete ${groupToDelete ? groupTitle(groupToDelete) : ''}? This will also remove all game history for this group. This cannot be undone.`}
+        actionLabel="Delete"
+        onAction={handleConfirmDeleteGroup}
+        destructive
+      />
     </>
   )
 }

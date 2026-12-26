@@ -2,17 +2,10 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { act, renderHook } from '@testing-library/react'
 import { GameProvider, useGame } from './game-context'
-import {
-  backfillGameResults,
-  convertGameToTeams,
-  convertGameToTwoHanded,
-  createTeamGame,
-  getGamesForTeam,
-  getGroupStats,
-  getTeams,
-  isTwoHanded,
-  renameGroupAndGames,
-} from './game-storage'
+import { backfillGameResults } from './game-migrations'
+import { convertGameToTeams, convertGameToTwoHanded } from './game-convert'
+import { createTeamGame, getGamesForTeam, getGroupStats, getTeams, renameGroupAndGames } from './game-storage'
+import { isTwoHanded } from './game-sides'
 
 const GAMES_KEY = '500-scorer-games'
 const KEY = 'Blues::Reds'
@@ -22,7 +15,7 @@ const storedGame = (id) => storedGames().find((g) => g.id === id)
 const group = () => getTeams().find((t) => t.key === KEY)
 const stats = () => getGroupStats(group(), getGamesForTeam(KEY))
 
-function useHook() {
+function renderGameHook() {
   return renderHook(() => useGame(), { wrapper: GameProvider })
 }
 
@@ -78,7 +71,7 @@ describe('mixed group (team games and 2 player games under the same key)', () =>
         newTeamGame({ twoHanded: !options.twoHanded })
         const game = newTeamGame(options)
         withScore(game.id, e.start)
-        const hook = useHook()
+        const hook = renderGameHook()
         load(hook, game.id)
         play(hook, e.caller, e.suit, e.tricks, e.won)
 
@@ -95,7 +88,7 @@ describe('mixed group (team games and 2 player games under the same key)', () =>
   }
 
   it('adds up wins and losses across both kinds', () => {
-    const hook = useHook()
+    const hook = renderGameHook()
     const results = [
       [{}, 0, 10, 10], // team: Reds reach 500
       [{}, 0, 10, 0], // team: Reds fall to -500
@@ -117,7 +110,7 @@ describe('mixed group (team games and 2 player games under the same key)', () =>
   })
 
   it('counts both kinds when side names differ between them or sit in another order', () => {
-    const hook = useHook()
+    const hook = renderGameHook()
     const team = newTeamGame()
     load(hook, team.id)
     play(hook, 0, 'Hearts', 10, 10)
@@ -133,7 +126,7 @@ describe('mixed group (team games and 2 player games under the same key)', () =>
 describe('games converted with "Change game mode"', () => {
   function startTeams() {
     const game = newTeamGame()
-    const hook = useHook()
+    const hook = renderGameHook()
     load(hook, game.id)
     return { game, hook }
   }
@@ -176,7 +169,7 @@ describe('games converted with "Change game mode"', () => {
     for (const [caller, won, winner] of [[1, 10, 1], [1, 0, 0]]) {
       localStorage.clear()
       const game = newTeamGame({ twoHanded: true })
-      const hook = useHook()
+      const hook = renderGameHook()
       load(hook, game.id)
       play(hook, 0, 'Hearts', 6, 6)
       act(() => hook.result.current.convertMode('teams', { teams: ['Reds', 'Blues'], members: [['Alice', 'Bob'], ['Cara', 'Dan']] }))
@@ -193,7 +186,7 @@ describe('games converted with "Change game mode"', () => {
   })
 
   it('round trip with renames: stats stay correct before, between and after conversions', () => {
-    const hook = useHook()
+    const hook = renderGameHook()
     // An earlier, finished team game: Blues won.
     const earlier = newTeamGame()
     load(hook, earlier.id)
@@ -224,7 +217,7 @@ describe('games converted with "Change game mode"', () => {
   })
 
   it('converting an already finished game keeps its result and the group counts', () => {
-    const hook = useHook()
+    const hook = renderGameHook()
     const game = newTeamGame()
     load(hook, game.id)
     play(hook, 0, 'Hearts', 10, 0)
@@ -246,7 +239,7 @@ describe('games converted with "Change game mode"', () => {
   })
 
   it('credits the right side when conversion names are the group names in the opposite order', () => {
-    const hook = useHook()
+    const hook = renderGameHook()
     const game = newTeamGame()
     load(hook, game.id)
     // Side 0 (Reds) is renamed to "Blues" and side 1 (Blues) to "Reds" while converting.
@@ -257,7 +250,7 @@ describe('games converted with "Change game mode"', () => {
   })
 
   it('does not scramble a converted game when the group is renamed afterwards', () => {
-    const hook = useHook()
+    const hook = renderGameHook()
     const game = newTeamGame()
     load(hook, game.id)
     act(() => hook.result.current.convertMode('twoHanded', { names: ['Blues', 'Reds'] }))
@@ -272,7 +265,7 @@ describe('games converted with "Change game mode"', () => {
   })
 
   it('does not depend on the modeHistory snapshots, however many there are', () => {
-    const hook = useHook()
+    const hook = renderGameHook()
     const game = newTeamGame()
     load(hook, game.id)
     for (let i = 0; i < 7; i++) {

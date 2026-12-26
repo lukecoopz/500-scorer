@@ -19,6 +19,9 @@ function githubPagesSpa() {
 export default defineConfig({
   base: '/',
   plugins: [react(), githubPagesSpa()],
+  test: {
+    setupFiles: './vitest.setup.js',
+  },
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),

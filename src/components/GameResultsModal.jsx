@@ -1,12 +1,12 @@
 import { Trophy, X } from 'lucide-react'
 import * as Dialog from '@radix-ui/react-dialog'
 import { Button } from '@/components/ui/button'
-import { RoundBidDisplay, suitIcons } from '@/lib/suit-icons'
-import { getDealerNameForRound, getGameResult, TARGET_SCORE } from '@/lib/game-storage'
+import RoundRow from '@/components/RoundRow'
+import { DEFAULT_TARGET_HANDS, TARGET_SCORE, getGameResult, runningTotals } from '@/lib/game-rules'
+import { getSideNames } from '@/lib/game-sides'
 
 export default function GameResultsModal({ game, onClose }) {
-  const isIndividual = game.mode === 'individual'
-  const names = isIndividual ? game.players : game.teams
+  const names = getSideNames(game)
   const scores = game.scores
   const result = getGameResult(game)
   const winnerName = result.ended ? result.winners.map((i) => names[i]).join(' & ') : null
@@ -38,7 +38,7 @@ export default function GameResultsModal({ game, onClose }) {
 
           {game.winMode === 'hands' && (
             <p className="text-sm text-white/60 -mt-3 mb-4">
-              Best of {game.targetHands || game.rounds?.length || 4} hands — highest score wins
+              Best of {game.targetHands || game.rounds?.length || DEFAULT_TARGET_HANDS} hands — highest score wins
             </p>
           )}
 
@@ -61,49 +61,9 @@ export default function GameResultsModal({ game, onClose }) {
               ROUNDS ({game.rounds?.length || 0})
             </h4>
             <ul className="space-y-2 overflow-y-auto min-h-0 pr-1 -mr-1">
-              {game.rounds?.reduce(
-                (acc, r, i) => {
-                  const totals = names.map((_, ni) => (acc.running[ni] || 0) + (r.pts?.[ni] ?? 0))
-                  const callerName = names[r.callerIndex]
-                  const partnerName = isIndividual && r.partnerIndex != null ? names[r.partnerIndex] : null
-                  const dealerName = getDealerNameForRound(game, i)
-                  acc.items.push(
-                    <li
-                      key={i}
-                      className="flex justify-between items-center p-3 rounded-lg glass gap-2"
-                    >
-                      <div className="flex-1 min-w-0">
-                        <span className="text-sm text-white block">
-                          R{i + 1} {callerName}{partnerName ? ` & ${partnerName}` : ''}
-                          {r.calledAceSuit && <> (<span className="inline-flex items-center align-middle">{suitIcons[r.calledAceSuit]}</span> ace)</>}
-                          {' '}· <RoundBidDisplay tricks={r.tricks} suit={r.suit} />
-                        </span>
-                        <span className="text-xs text-white/60 mt-0.5 block">
-                          {names.map((n, ni) => `${n}: ${totals[ni]}`).join(' · ')}
-                        </span>
-                        {dealerName && (
-                          <span className="text-xs text-white/50 mt-0.5 block">Dealer: {dealerName}</span>
-                        )}
-                      </div>
-                      <span className="flex gap-2 text-sm shrink-0 flex-wrap justify-end max-w-[30%]">
-                        {names.map((n, ni) => {
-                          const pts = r.pts?.[ni] ?? 0
-                          const isCaller = ni === r.callerIndex || ni === r.partnerIndex
-                          const color = pts < 0 ? 'text-red-400' : isCaller ? 'text-green-400' : 'text-white/50'
-                          return (
-                            <span key={ni} className={color}>
-                              {pts >= 0 ? '+' : ''}{pts}
-                            </span>
-                          )
-                        })}
-                      </span>
-                    </li>
-                  )
-                  acc.running = totals
-                  return acc
-                },
-                { items: [], running: names.map(() => 0) }
-              ).items}
+              {runningTotals(game.rounds, names.length).map((totals, i) => (
+                <RoundRow key={i} game={game} index={i} totals={totals} verb="·" />
+              ))}
             </ul>
           </div>
 
