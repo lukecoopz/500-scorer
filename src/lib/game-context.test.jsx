@@ -2,7 +2,8 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { act, renderHook } from '@testing-library/react'
 import { GameProvider, useGame } from './game-context'
-import { getTeams, isTwoHanded } from './game-storage'
+import { getTeams } from './game-storage'
+import { isTwoHanded } from './game-sides'
 
 const GAMES_KEY = '500-scorer-games'
 const TEAMS_KEY = '500-scorer-teams'
